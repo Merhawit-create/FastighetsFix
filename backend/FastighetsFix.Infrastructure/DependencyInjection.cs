@@ -5,6 +5,8 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using FastighetsFix.Application.Authentication;
 using FastighetsFix.Infrastructure.Authentication;
+using FastighetsFix.Application.MaintenanceRequests;
+using FastighetsFix.Infrastructure.MaintenanceRequests;
 namespace FastighetsFix.Infrastructure;
 
 public static class DependencyInjection
@@ -39,6 +41,7 @@ public static class DependencyInjection
         services.AddScoped<ILoginService, LoginService>();
         services.AddScoped<IAccessTokenService, AccessTokenService>();
         services.AddScoped<ITokenRefreshService, TokenRefreshService>();
+        services.AddScoped<IMaintenanceRequestService, MaintenanceRequestService>();
         return services;
     }
 }
