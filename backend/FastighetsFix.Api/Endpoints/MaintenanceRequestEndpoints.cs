@@ -15,6 +15,10 @@ public static class MaintenanceRequestEndpoints
             .WithName("CreateMaintenanceRequest")
             .WithTags("Maintenance Requests");
 
+        endpoints.MapGet("/api/maintenance-requests", GetMyRequestsAsync)
+            .RequireAuthorization(policy => policy.RequireRole(AppRoles.Tenant))
+            .WithName("GetMyMaintenanceRequests")
+            .WithTags("Maintenance Requests");
         return endpoints;
     }
 
@@ -24,19 +28,12 @@ public static class MaintenanceRequestEndpoints
         IMaintenanceRequestService service,
         CancellationToken cancellationToken)
     {
-        var userId = principal.FindFirstValue(
-            ClaimTypes.NameIdentifier);
-
+        var userId = principal.FindFirstValue(ClaimTypes.NameIdentifier);
         if (string.IsNullOrWhiteSpace(userId))
         {
             return Results.Unauthorized();
         }
-
-        var result = await service.CreateAsync(
-            userId,
-            request,
-            cancellationToken);
-
+        var result = await service.CreateAsync(userId, request, cancellationToken);
         if (!result.Succeeded)
         {
             return Results.ValidationProblem(
@@ -45,7 +42,23 @@ public static class MaintenanceRequestEndpoints
                     ["MaintenanceRequest"] = result.Errors
                 });
         }
-
         return Results.Json(result.Request, statusCode: StatusCodes.Status201Created);
+    }
+    
+    private static async Task<IResult> GetMyRequestsAsync(
+        ClaimsPrincipal principal,
+        IMaintenanceRequestService service,
+        CancellationToken cancellationToken)
+    {
+        var userId = principal.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            return Results.Unauthorized();
+        }
+
+        var requests = await service.GetMyRequestsAsync(
+            userId,
+            cancellationToken);
+        return Results.Ok(requests);
     }
 }

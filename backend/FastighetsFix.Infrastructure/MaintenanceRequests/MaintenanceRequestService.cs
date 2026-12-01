@@ -5,7 +5,7 @@ using FastighetsFix.Domain.Entities;
 using FastighetsFix.Infrastructure.Identity;
 using FastighetsFix.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Identity;
-
+using Microsoft.EntityFrameworkCore;
 namespace FastighetsFix.Infrastructure.MaintenanceRequests;
 
 public class MaintenanceRequestService : IMaintenanceRequestService
@@ -21,10 +21,7 @@ public class MaintenanceRequestService : IMaintenanceRequestService
         _userManager = userManager;
     }
 
-    public async Task<CreateMaintenanceRequestResult> CreateAsync(
-        string userId,
-        CreateMaintenanceRequest request,
-        CancellationToken cancellationToken = default)
+    public async Task<CreateMaintenanceRequestResult> CreateAsync(string userId, CreateMaintenanceRequest request, CancellationToken cancellationToken = default)
     {
         // 1. Ta bort onödiga mellanslag runt texten.
         request.Title = request.Title?.Trim() ?? "";
@@ -60,7 +57,6 @@ public class MaintenanceRequestService : IMaintenanceRequestService
                 Errors = ["Användarkontot kunde inte hittas."]
             };
         }
-
         // 4. Kontrollera att användaren har en lägenhet.
         if (user.ApartmentId is not int apartmentId)
         {
@@ -73,7 +69,6 @@ public class MaintenanceRequestService : IMaintenanceRequestService
                 ]
             };
         }
-
         // 5. Skapa databasobjektet.
         var maintenanceRequest = new MaintenanceRequest
         {
@@ -83,12 +78,9 @@ public class MaintenanceRequestService : IMaintenanceRequestService
             ApartmentId = apartmentId,
             CreatedAt = DateTimeOffset.UtcNow
         };
-
         // 6. Spara ärendet i databasen.
         _db.MaintenanceRequests.Add(maintenanceRequest);
-
         await _db.SaveChangesAsync(cancellationToken);
-
         // 7. Returnera informationen som API:et får skicka tillbaka.
         return new CreateMaintenanceRequestResult
         {
@@ -102,4 +94,39 @@ public class MaintenanceRequestService : IMaintenanceRequestService
             }
         };
     }
+    
+    
+    
+    
+    public async Task<List<MaintenanceRequestResponse>> GetMyRequestsAsync(
+        string userId,
+        CancellationToken cancellationToken = default)
+    {
+        var requests = await _db.MaintenanceRequests
+            .AsNoTracking()
+            .Where(request => request.CreatedById == userId)
+            .OrderByDescending(request => request.CreatedAt)
+            .ThenByDescending(request => request.Id)
+            .Select(request => new
+            {
+                request.Id,
+                request.Title,
+                request.Description,
+                request.Status,
+                request.CreatedAt
+            })
+            .ToListAsync(cancellationToken);
+
+        return requests
+            .Select(request => new MaintenanceRequestResponse
+            {
+                Id = request.Id,
+                Title = request.Title,
+                Description = request.Description,
+                Status = request.Status.ToString(),
+                CreatedAt = request.CreatedAt
+            })
+            .ToList();
+    } 
+    
 }
