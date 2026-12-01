@@ -16,30 +16,22 @@ public static class AuthenticationEndpoints
             .WithName("Register")
             .WithTags("Authentication");
 
-        endpoints.MapPost(
-                "/api/auth/login",
-                LoginAsync)
+        endpoints.MapPost("/api/auth/login", LoginAsync)
             .AllowAnonymous()
             .WithName("Login")
             .WithTags("Authentication");
 
-        endpoints.MapGet(
-                "/api/auth/me",
-                GetCurrentUser)
+        endpoints.MapGet("/api/auth/me", GetCurrentUser)
             .RequireAuthorization()
             .WithName("GetCurrentUser")
             .WithTags("Authentication");
         
-        endpoints.MapPost(
-                "/api/auth/logout",
-                LogoutAsync)
+        endpoints.MapPost("/api/auth/logout", LogoutAsync)
             .RequireAuthorization()
             .WithName("Logout")
             .WithTags("Authentication");
         
-        endpoints.MapPost(
-                "/api/auth/refresh",
-                RefreshAsync)
+        endpoints.MapPost("/api/auth/refresh", RefreshAsync)
             .AllowAnonymous()
             .WithName("RefreshToken")
             .WithTags("Authentication");
@@ -50,12 +42,10 @@ public static class AuthenticationEndpoints
         IRegistrationService registrationService)
     {
         var result = await registrationService.RegisterAsync(request);
-
         if (!result.Succeeded)
         {
             return Results.ValidationProblem(result.Errors);
         }
-
         return Results.StatusCode(StatusCodes.Status201Created);
     }
     
@@ -64,7 +54,6 @@ public static class AuthenticationEndpoints
         ILoginService loginService)
     {
         var result = await loginService.LoginAsync(request);
-
         return CreateTokenResponse(result);
     }
 
