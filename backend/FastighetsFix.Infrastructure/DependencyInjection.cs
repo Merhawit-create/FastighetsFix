@@ -42,6 +42,7 @@ public static class DependencyInjection
         services.AddScoped<IAccessTokenService, AccessTokenService>();
         services.AddScoped<ITokenRefreshService, TokenRefreshService>();
         services.AddScoped<IMaintenanceRequestService, MaintenanceRequestService>();
+        services.AddScoped<ITechnicianRequestService, TechnicianRequestService>();
         return services;
     }
 }
