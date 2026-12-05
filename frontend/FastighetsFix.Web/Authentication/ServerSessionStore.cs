@@ -2,6 +2,8 @@
 using FastighetsFix.Web.Models.Authentication;
 using FastighetsFix.Web.Services;
 using Microsoft.Extensions.Caching.Memory;
+using FastighetsFix.Web.Models.MaintenanceRequests;
+using FastighetsFix.Web.Services;
 
 namespace FastighetsFix.Web.Authentication;
 
@@ -200,6 +202,116 @@ public class ServerSessionStore
         return $"web-session:{sessionId}";
     }
 
+    
+    public async Task<List<MaintenanceRequestItem>?> GetMyRequestsAsync(
+        string sessionId,
+        CancellationToken cancellationToken = default)
+    {
+        var session = Find(sessionId);
+
+        if (session is null)
+        {
+            return null;
+        }
+
+        await session.Gate.WaitAsync(cancellationToken);
+
+        try
+        {
+            if (session.Closed
+                || session.ExpiresAt <= DateTimeOffset.UtcNow)
+            {
+                Close(sessionId, session);
+                return null;
+            }
+
+            using var httpClient = _httpClientFactory.CreateClient(
+                WebAuthentication.ApiClientName);
+
+            var authenticationApi =
+                new AuthenticationApiClient(httpClient);
+
+            if (!await RefreshIfNeededAsync(
+                    session,
+                    authenticationApi))
+            {
+                Close(sessionId, session);
+                return null;
+            }
+
+            var maintenanceApi =
+                new MaintenanceRequestApiClient(httpClient);
+
+            var requests = await maintenanceApi.GetMyRequestsAsync(
+                session.AccessToken,
+                cancellationToken);
+
+            if (requests is null)
+            {
+                Close(sessionId, session);
+            }
+
+            return requests;
+        }
+        finally
+        {
+            session.Gate.Release();
+        }
+    } 
+     
+    public async Task<CreateMaintenanceRequestOutcome> CreateMaintenanceRequestAsync(
+            string sessionId,
+            MaintenanceRequestForm model,
+            CancellationToken cancellationToken = default)
+    {
+        var session = Find(sessionId);
+        if (session is null)
+        {
+            return new CreateMaintenanceRequestOutcome
+            {
+                LoginRequired = true
+            };
+        }
+        await session.Gate.WaitAsync(cancellationToken);
+        try
+        {
+            if (session.Closed || session.ExpiresAt <= DateTimeOffset.UtcNow)
+            {
+                Close(sessionId, session);
+                return new CreateMaintenanceRequestOutcome
+                {
+                    LoginRequired = true
+                };
+            }
+
+            using var httpClient = _httpClientFactory.CreateClient(WebAuthentication.ApiClientName);
+            var authenticationApi = new AuthenticationApiClient(httpClient);
+            if (!await RefreshIfNeededAsync(session, authenticationApi))
+            {
+                Close(sessionId, session);
+                return new CreateMaintenanceRequestOutcome
+                {
+                    LoginRequired = true
+                };
+            }
+
+            var maintenanceApi = new MaintenanceRequestApiClient(httpClient);
+            var result = await maintenanceApi.CreateAsync(model, session.AccessToken, cancellationToken);
+            if (result.LoginRequired)
+            {
+                Close(sessionId, session);
+            }
+
+            return result;
+        }
+        finally
+        {
+            session.Gate.Release();
+        }
+    }
+    
+    
+    
     private sealed class WebSession
     {
         public string UserId { get; init; } = "";

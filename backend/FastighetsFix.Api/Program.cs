@@ -57,4 +57,6 @@ app.UseMiddleware<TokenRevocationMiddleware>();
 app.UseAuthorization();
 app.MapAuthenticationEndpoints();
 app.MapAdminEndpoints();
+app.MapMaintenanceRequestEndpoints();
+
 app.Run();
