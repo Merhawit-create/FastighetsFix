@@ -5,7 +5,6 @@
 @using FastighetsFix.Web.Authentication
 @using FastighetsFix.Web.Models.MaintenanceRequests
 @using Microsoft.AspNetCore.Components.Authorization
-
 @inject AuthenticationStateProvider AuthState
 @inject ServerSessionStore Sessions
 
@@ -57,13 +56,11 @@ else
 
                     <p class="card-text"
                        style="white-space: pre-wrap;">@request.Description</p>
-
                     <p class="text-muted small mb-0">
                         Ärende #@request.Id ·
-                        Skapat @request.CreatedAt
-                            .ToLocalTime()
-                            .ToString("yyyy-MM-dd HH:mm")
-                    </p>
+                        Skapat @(request.CreatedAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm"))
+                    </p>  
+                    
                 </div>
             </article>
         }
