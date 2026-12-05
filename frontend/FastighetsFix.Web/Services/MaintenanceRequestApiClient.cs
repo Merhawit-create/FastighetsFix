@@ -34,4 +34,57 @@ public class MaintenanceRequestApiClient
                        cancellationToken: cancellationToken)
                ?? [];
     }
+    
+    
+    public async Task<CreateMaintenanceRequestOutcome> CreateAsync(
+        MaintenanceRequestForm model,
+        string accessToken,
+        CancellationToken cancellationToken = default)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, "api/maintenance-requests");
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
+        request.Content = JsonContent.Create(model);
+
+        using var response = await _httpClient.SendAsync(request, cancellationToken);
+        if (response.StatusCode == HttpStatusCode.Unauthorized)
+        {
+            return new CreateMaintenanceRequestOutcome
+            {
+                LoginRequired = true
+            };
+        }
+
+        if (response.StatusCode == HttpStatusCode.BadRequest)
+        {
+            var problem = await response.Content
+                .ReadFromJsonAsync<ValidationErrorResponse>(cancellationToken: cancellationToken);
+            var errors = problem?.Errors.Values
+                .SelectMany(messages => messages)
+                .ToArray() ?? [];
+
+            return new CreateMaintenanceRequestOutcome
+            {
+                Errors = errors.Length > 0
+                    ? errors
+                    : ["Kontrollera uppgifterna och försök igen."]
+            };
+        }
+
+        response.EnsureSuccessStatusCode();
+        var createdRequest = await response.Content.ReadFromJsonAsync<MaintenanceRequestItem>(cancellationToken: cancellationToken);
+        if (createdRequest is null)
+        {
+            throw new HttpRequestException(
+                "API:et returnerade inget skapat ärende.");
+        }
+        return new CreateMaintenanceRequestOutcome
+        {
+            Request = createdRequest
+        };
+    } 
+    
+    private sealed class ValidationErrorResponse
+    {
+        public Dictionary<string, string[]> Errors { get; set; } = new();
+    }
 }

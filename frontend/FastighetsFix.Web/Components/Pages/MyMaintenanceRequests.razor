@@ -12,6 +12,17 @@
 
 <h1>Mina felanmälningar</h1>
 
+
+<AuthorizeView Roles="Tenant">
+    <Authorized>
+        <a href="/my-requests/new"
+           class="btn btn-primary mb-3">
+            Ny felanmälan
+        </a>
+    </Authorized>
+</AuthorizeView>
+
+
 @if (_loading)
 {
     <p role="status">Hämtar dina felanmälningar...</p>
@@ -48,7 +59,6 @@ else
                         <h2 class="h5 card-title">
                             @request.Title
                         </h2>
-
                         <span class="badge bg-secondary">
                             @GetStatusText(request.Status)
                         </span>

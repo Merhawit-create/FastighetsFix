@@ -1,0 +1,179 @@
+﻿@page "/my-requests/new"
+
+@using System.Net
+@using System.Security.Claims
+@using FastighetsFix.Web.Authentication
+@using FastighetsFix.Web.Models.MaintenanceRequests
+@using Microsoft.AspNetCore.Components.Authorization
+@using Microsoft.AspNetCore.Components.Forms
+
+@inject AuthenticationStateProvider AuthState
+@inject ServerSessionStore Sessions
+@inject NavigationManager Navigation
+
+<PageTitle>Ny felanmälan – FastighetsFix</PageTitle>
+
+<h1>Ny felanmälan</h1>
+
+@if (_loading)
+{
+    <p role="status">Laddar...</p>
+}
+else if (_loginRequired)
+{
+    <div class="alert alert-info" role="alert">
+        Du behöver logga in för att skapa en felanmälan.
+    </div>
+
+    <a href="/login" class="btn btn-primary">
+        Logga in
+    </a>
+}
+else if (!_isTenant)
+{
+    <div class="alert alert-warning" role="alert">
+        Den här sidan är till för hyresgäster.
+    </div>
+}
+else
+{
+    @if (_errors.Length > 0)
+    {
+        <div class="alert alert-danger" role="alert">
+            <ul class="mb-0">
+                @foreach (var error in _errors)
+                {
+                    <li>@error</li>
+                }
+            </ul>
+        </div>
+    }
+
+    <EditForm Model="_model" OnValidSubmit="SubmitAsync" FormName="CreateMaintenanceRequest">
+
+        <DataAnnotationsValidator />
+         <fieldset disabled="@_saving">
+            <div class="mb-3">
+                <label for="title" class="form-label">
+                    Rubrik
+                </label>
+                <InputText id="title" class="form-control" maxlength="150" @bind-Value="_model.Title" />
+                <ValidationMessage For="@(() => _model.Title)" />
+            </div>
+
+            
+            <div class="mb-3">
+                <label for="description" class="form-label">
+                    Beskriv problemet
+                </label>
+
+                <InputTextArea id="description" class="form-control" rows="6" maxlength="4000" @bind-Value="_model.Description" />
+                <ValidationMessage For="@(() => _model.Description)" />
+            </div>
+
+            <button type="submit" class="btn btn-primary">
+                @(_saving ? "Skickar..." : "Skicka felanmälan")
+            </button>
+        </fieldset>
+    </EditForm>
+
+    <a href="/my-requests" class="d-inline-block mt-3">
+        Tillbaka till mina felanmälningar
+    </a>
+}
+
+@code {
+    private readonly MaintenanceRequestForm _model = new();
+
+    private bool _loading = true;
+    private bool _loginRequired;
+    private bool _isTenant;
+    private bool _saving;
+    private string[] _errors = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        var state = await AuthState.GetAuthenticationStateAsync();
+
+        _loginRequired = state.User.Identity?.IsAuthenticated != true;
+        _isTenant = state.User.IsInRole("Tenant");
+        _loading = false;
+    }
+
+    private async Task SubmitAsync()
+    {
+        if (_saving)
+        {
+            return;
+        }
+
+        _saving = true;
+        _errors = [];
+
+        try
+        {
+            var state = await AuthState.GetAuthenticationStateAsync();
+            if (state.User.Identity?.IsAuthenticated != true)
+            {
+                _loginRequired = true;
+                return;
+            }
+
+            if (!state.User.IsInRole("Tenant"))
+            {
+                _isTenant = false;
+                return;
+            }
+
+            var sessionId = state.User.FindFirstValue(WebAuthentication.SessionIdClaim);
+
+            if (string.IsNullOrWhiteSpace(sessionId))
+            {
+                _loginRequired = true;
+                return;
+            }
+
+            var result = await Sessions.CreateMaintenanceRequestAsync(sessionId, _model);
+            if (result.LoginRequired)
+            {
+                _loginRequired = true;
+                return;
+            }
+            if (!result.Succeeded)
+            {
+                _errors = result.Errors;
+                return;
+            }
+
+            Navigation.NavigateTo("/my-requests");
+        }
+        catch (HttpRequestException exception)
+            when (exception.StatusCode == HttpStatusCode.Forbidden)
+        {
+            _errors =
+            [
+                "Du har inte behörighet att skapa en felanmälan."
+            ];
+        }
+        catch (HttpRequestException)
+        {
+            _errors =
+            [
+                "Vi kunde inte bekräfta att felanmälan sparades. "
+                + "Kontrollera Mina felanmälningar innan du skickar igen."
+            ];
+        }
+        catch (TaskCanceledException)
+        {
+            _errors =
+            [
+                "Det tog för lång tid att få svar. "
+                + "Kontrollera Mina felanmälningar innan du skickar igen."
+            ];
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+}
