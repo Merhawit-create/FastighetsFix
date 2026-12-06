@@ -82,6 +82,29 @@ public class MaintenanceRequestApiClient
             Request = createdRequest
         };
     } 
+   
+    public async Task<List<MaintenanceRequestItem>?> GetAssignedRequestsAsync(
+            string accessToken,
+            CancellationToken cancellationToken = default)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, "api/technician/maintenance-requests");
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
+
+        using var response = await _httpClient.SendAsync(request, cancellationToken);
+
+        if (response.StatusCode == HttpStatusCode.Unauthorized)
+        {
+            return null;
+        }
+
+        response.EnsureSuccessStatusCode();
+
+        return await response.Content
+                   .ReadFromJsonAsync<List<MaintenanceRequestItem>>(
+                       cancellationToken: cancellationToken)
+               ?? [];
+    }
+    
     
     private sealed class ValidationErrorResponse
     {

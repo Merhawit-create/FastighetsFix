@@ -35,5 +35,17 @@
             </Authorized>
         </AuthorizeView>
         
+        
+        <AuthorizeView Roles="Technician">
+            <Authorized>
+                <div class="nav-item px-3">
+                    <NavLink class="nav-link"
+                             href="/technician/requests">
+                        Tilldelade ärenden
+                    </NavLink>
+                </div>
+            </Authorized>
+        </AuthorizeView> 
+        
     </nav>
 </div>

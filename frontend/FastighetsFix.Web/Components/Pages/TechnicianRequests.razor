@@ -1,0 +1,143 @@
+﻿@page "/technician/requests"
+
+@using System.Net
+@using System.Security.Claims
+@using FastighetsFix.Web.Authentication
+@using FastighetsFix.Web.Models.MaintenanceRequests
+@using Microsoft.AspNetCore.Components.Authorization
+
+@inject AuthenticationStateProvider AuthState
+@inject ServerSessionStore Sessions
+
+<PageTitle>Tilldelade ärenden – FastighetsFix</PageTitle>
+
+<h1>Tilldelade ärenden</h1>
+
+@if (_loading)
+{
+    <p role="status">Hämtar dina tilldelade ärenden...</p>
+}
+else if (_loginRequired)
+{
+    <div class="alert alert-info" role="alert">
+        Du behöver logga in för att se dina tilldelade ärenden.
+    </div>
+
+    <a href="/login" class="btn btn-primary">
+        Logga in
+    </a>
+}
+else if (_error is not null)
+{
+    <div class="alert alert-warning" role="alert">
+        @_error
+    </div>
+}
+else if (_requests.Count == 0)
+{
+    <p>Du har inga tilldelade ärenden ännu.</p>
+}
+else
+{
+    <div class="d-grid gap-3">
+        @foreach (var request in _requests)
+        {
+            <article class="card" @key="request.Id">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between
+                                align-items-start flex-wrap gap-2">
+                        <h2 class="h5 card-title">
+                            @request.Title
+                        </h2>
+
+                        <span class="badge bg-secondary">
+                            @GetStatusText(request.Status)
+                        </span>
+                    </div>
+
+                    <p class="card-text"
+                       style="white-space: pre-wrap;">@request.Description</p>
+
+                    <p class="text-muted small mb-0">
+                        Ärende #@request.Id ·
+                        Skapat @(request.CreatedAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm"))
+                    </p>
+                </div>
+            </article>
+        }
+    </div>
+}
+
+@code {
+    private List<MaintenanceRequestItem> _requests = [];
+    private bool _loading = true;
+    private bool _loginRequired;
+    private string? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var state = await AuthState.GetAuthenticationStateAsync();
+            var user = state.User;
+            if (user.Identity?.IsAuthenticated != true)
+            {
+                _loginRequired = true;
+                return;
+            }
+            if (!user.IsInRole("Technician"))
+            {
+                _error =
+                    "Den här sidan är till för tekniker.";
+                return;
+            }
+            var sessionId = user.FindFirstValue(WebAuthentication.SessionIdClaim);
+            if (string.IsNullOrWhiteSpace(sessionId))
+            {
+                _loginRequired = true;
+                return;
+            }
+            var requests = await Sessions.GetAssignedRequestsAsync(sessionId);
+            if (requests is null)
+            {
+                _loginRequired = true;
+                return;
+            }
+            _requests = requests;
+        }
+        catch (HttpRequestException exception)
+            when (exception.StatusCode == HttpStatusCode.Forbidden)
+        {
+            _error =
+                "Du har inte behörighet att se den här sidan.";
+        }
+        catch (HttpRequestException)
+        {
+            _error =
+                "Vi kunde inte hämta dina tilldelade ärenden. "
+                + "Försök igen om en stund.";
+        }
+        catch (TaskCanceledException)
+        {
+            _error =
+                "Det tog för lång tid att hämta dina ärenden. "
+                + "Försök igen om en stund.";
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private static string GetStatusText(string status)
+    {
+        return status switch
+        {
+            "New" => "Ny",
+            "Assigned" => "Tilldelad",
+            "InProgress" => "Pågående",
+            "Closed" => "Avslutad",
+            _ => "Okänd status"
+        };
+    }
+}
