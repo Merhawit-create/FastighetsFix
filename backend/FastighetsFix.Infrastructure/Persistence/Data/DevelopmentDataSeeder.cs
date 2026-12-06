@@ -3,7 +3,7 @@ using FastighetsFix.Infrastructure.Identity;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-
+using FastighetsFix.Domain.Enums;
 namespace FastighetsFix.Infrastructure.Persistence.Data;
 
 public static class DevelopmentDataSeeder
@@ -63,7 +63,7 @@ public static class DevelopmentDataSeeder
             null,
             password);
 
-        await EnsureUserAsync(
+        var technician =   await EnsureUserAsync(
             userManager,
             "tekniker@example.com",
             "Ali",
@@ -104,8 +104,50 @@ public static class DevelopmentDataSeeder
             apartment1002.Id,
             "Kranen droppar",
             "Kökskranen droppar även när den är stängd.");
+        
+        
+        // 6. Tilldela Saras demoärende till demoteknikern.
+        await AssignDemoRequestAsync(
+            db,
+            sara.Id,
+            apartment1001.Id,
+            "Elementet blir inte varmt",
+            technician.Id);
+        
     }
 
+    
+    private static async Task AssignDemoRequestAsync(
+        ApplicationDbContext db,
+        string creatorId,
+        int apartmentId,
+        string title,
+        string technicianId)
+    {
+        var request = await db.MaintenanceRequests
+            .FirstOrDefaultAsync(x =>
+                x.CreatedById == creatorId
+                && x.ApartmentId == apartmentId
+                && x.Title == title);
+
+        if (request is null)
+        {
+            return;
+        }
+
+        // Ändra bara ett nytt ärende som ännu inte har en tekniker.
+        if (!string.IsNullOrWhiteSpace(request.AssignedTechnicianId)
+            || request.Status != RequestStatus.New)
+        {
+            return;
+        }
+
+        request.AssignedTechnicianId = technicianId;
+        request.Status = RequestStatus.Assigned;
+
+        await db.SaveChangesAsync();
+    }
+    
     private static async Task<Apartment> EnsureApartmentAsync(
         ApplicationDbContext db,
         int propertyId,
