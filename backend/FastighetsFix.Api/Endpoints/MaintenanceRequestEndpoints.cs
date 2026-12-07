@@ -3,6 +3,7 @@ using FastighetsFix.Application.MaintenanceRequests;
 using FastighetsFix.Application.MaintenanceRequests.Dtos;
 using FastighetsFix.Infrastructure.Identity;
 
+
 namespace FastighetsFix.Api.Endpoints;
 
 public static class MaintenanceRequestEndpoints
@@ -19,6 +20,12 @@ public static class MaintenanceRequestEndpoints
             .RequireAuthorization(policy => policy.RequireRole(AppRoles.Tenant))
             .WithName("GetMyMaintenanceRequests")
             .WithTags("Maintenance Requests");
+        
+        endpoints.MapPatch("/api/technician/maintenance-requests/{id:int}/status", UpdateStatusAsync)
+            .RequireAuthorization(policy => policy.RequireRole(AppRoles.Technician))
+            .WithName("UpdateTechnicianRequestStatus")
+            .WithTags("Technician");
+        
         return endpoints;
     }
 
@@ -55,10 +62,33 @@ public static class MaintenanceRequestEndpoints
         {
             return Results.Unauthorized();
         }
-
-        var requests = await service.GetMyRequestsAsync(
-            userId,
-            cancellationToken);
+        var requests = await service.GetMyRequestsAsync(userId, cancellationToken);
         return Results.Ok(requests);
     }
+    
+    private static async Task<IResult> UpdateStatusAsync(
+        int id, UpdateMaintenanceRequestStatus request,
+        ClaimsPrincipal principal,
+        ITechnicianRequestService service,
+        CancellationToken cancellationToken)
+    {
+        var technicianId = principal.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrWhiteSpace(technicianId))
+        {
+            return Results.Unauthorized();
+        }
+        var result = await service.UpdateStatusAsync(id, technicianId, request, cancellationToken);
+        if (!result.Found)
+        {
+            return Results.NotFound();
+        }
+        if (!result.Succeeded)
+        {
+            return Results.ValidationProblem(new Dictionary<string, string[]>
+                {
+                    ["MaintenanceRequest"] = result.Errors
+                });
+        }
+        return Results.Ok(result.Request);
+    } 
 }
