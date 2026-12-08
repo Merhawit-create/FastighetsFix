@@ -105,6 +105,44 @@ public class MaintenanceRequestApiClient
                ?? [];
     }
     
+   
+    
+    public async Task<UpdateRequestStatusOutcome> UpdateStatusAsync(
+    int requestId, string status, string? resolution, string accessToken,
+    CancellationToken cancellationToken = default)
+{
+    using var request = new HttpRequestMessage(HttpMethod.Patch, $"api/technician/maintenance-requests/{requestId}/status");
+    request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
+    request.Content = JsonContent.Create(new { status, resolution });
+
+    using var response = await _httpClient.SendAsync(request, cancellationToken);
+    if (response.StatusCode == HttpStatusCode.Unauthorized)
+    { 
+        return new UpdateRequestStatusOutcome { LoginRequired = true };
+    }
+    if (response.StatusCode == HttpStatusCode.NotFound)
+    {
+        return new UpdateRequestStatusOutcome
+        {
+            Errors = ["Ärendet kunde inte hittas bland dina tilldelade ärenden. " + "Ladda om sidan."]
+        };
+    }
+    if (response.StatusCode == HttpStatusCode.BadRequest)
+    {
+        var problem = await response.Content.ReadFromJsonAsync<ValidationErrorResponse>(cancellationToken: cancellationToken);
+        var errors = problem?.Errors.Values.SelectMany(messages => messages).ToArray() ?? [];
+        return new UpdateRequestStatusOutcome { Errors = errors.Length > 0 ? errors : ["Statusen kunde inte ändras. Ladda om sidan."] };
+    }
+
+    response.EnsureSuccessStatusCode();
+    var updatedRequest = await response.Content.ReadFromJsonAsync<MaintenanceRequestItem>(cancellationToken: cancellationToken);
+    if (updatedRequest is null)
+    {
+        throw new HttpRequestException("API:et returnerade inget uppdaterat ärende.");
+    }
+    return new UpdateRequestStatusOutcome { Request = updatedRequest };
+}
+    
     
     private sealed class ValidationErrorResponse
     {

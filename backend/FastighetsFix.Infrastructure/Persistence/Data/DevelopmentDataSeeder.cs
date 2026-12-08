@@ -104,7 +104,12 @@ public static class DevelopmentDataSeeder
             apartment1002.Id,
             "Kranen droppar",
             "Kökskranen droppar även när den är stängd.");
-        
+        await EnsureRequestAsync(
+           db,
+           sara,
+           apartment1001.Id,
+          "Handtaget på balkongdörren sitter löst",
+          "Handtaget rör sig och dörren är svår att stänga.");
         
         // 6. Tilldela Saras demoärende till demoteknikern.
         await AssignDemoRequestAsync(
@@ -113,7 +118,21 @@ public static class DevelopmentDataSeeder
             apartment1001.Id,
             "Elementet blir inte varmt",
             technician.Id);
-        
+
+        await AssignDemoRequestAsync(
+         db,
+         sara.Id,
+        apartment1001.Id,
+        "Handtaget på balkongdörren sitter löst",
+        technician.Id);
+
+       await AssignDemoRequestAsync(
+         db,
+         sara.Id,
+         apartment1001.Id,
+        "Kranen droppar",
+        technician.Id);
+
     }
 
     

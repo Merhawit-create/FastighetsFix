@@ -5,7 +5,7 @@
 @using FastighetsFix.Web.Authentication
 @using FastighetsFix.Web.Models.MaintenanceRequests
 @using Microsoft.AspNetCore.Components.Authorization
-
+@using FastighetsFix.Web.Components.MaintenanceRequests
 @inject AuthenticationStateProvider AuthState
 @inject ServerSessionStore Sessions
 
@@ -60,8 +60,9 @@ else
 
                     <p class="text-muted small mb-0">
                         Ärende #@request.Id ·
-                        Skapat @(request.CreatedAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm"))
+                        Skapat @(request.CreatedAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm")) 
                     </p>
+              <TechnicianRequestActions  Request="@request"  OnUpdated="HandleRequestUpdated" />
                 </div>
             </article>
         }
@@ -140,4 +141,14 @@ else
             _ => "Okänd status"
         };
     }
+
+private void HandleRequestUpdated(
+    MaintenanceRequestItem updatedRequest)
+{
+    var index = _requests.FindIndex( request => request.Id == updatedRequest.Id);
+    if (index >= 0)
+    {
+        _requests[index] = updatedRequest;
+    }
+}
 }

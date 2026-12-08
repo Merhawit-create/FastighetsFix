@@ -1,0 +1,188 @@
+﻿@using System.ComponentModel.DataAnnotations
+@using System.Net
+@using System.Security.Claims
+@using FastighetsFix.Web.Authentication
+@using FastighetsFix.Web.Models.MaintenanceRequests
+@using Microsoft.AspNetCore.Components.Authorization
+@using Microsoft.AspNetCore.Components.Forms
+
+@inject AuthenticationStateProvider AuthState
+@inject ServerSessionStore Sessions
+
+@if (_loginRequired)
+{
+    <div class="alert alert-info mt-3" role="alert">
+        Din inloggning gäller inte längre.
+        <a href="/login">Logga in igen</a>.
+    </div>
+}
+else
+{
+    @if (_errors.Length > 0)
+    {
+        <div class="alert alert-warning mt-3" role="alert">
+            <ul class="mb-0">
+                @foreach (var error in _errors)
+                {
+                    <li>@error</li>
+                }
+            </ul>
+        </div>
+    }
+
+    @if (_message is not null)
+    {
+        <p class="text-success mt-3" role="status">
+            @_message
+        </p>
+    }
+
+    @if (Request.Status == "Assigned")
+    {
+        <button type="button" class="btn btn-primary mt-3" disabled="@_busy"@onclick="StartAsync">
+            @(_busy ? "Sparar..." : "Påbörja arbete")
+        </button>
+    }
+    else if (Request.Status == "InProgress")
+    {
+        <EditForm Model="_closeForm" OnValidSubmit="CloseAsync" FormName="@($"close-request-{Request.Id}")">
+
+            <DataAnnotationsValidator />
+
+            <fieldset disabled="@_busy" class="mt-3">
+                <div class="mb-3">
+                    <label for="@($"resolution-{Request.Id}")"
+                           class="form-label">
+                        Vad har du åtgärdat?
+                    </label>
+
+                    <InputTextArea
+                        id="@($"resolution-{Request.Id}")"
+                        class="form-control"
+                        rows="3"
+                        maxlength="4000"
+                        @bind-Value="_closeForm.Resolution" />
+
+                    <ValidationMessage
+                        For="@(() => _closeForm.Resolution)" />
+                </div>
+
+                <button type="submit"
+                        class="btn btn-success">
+                    @(_busy ? "Sparar..." : "Avsluta ärende")
+                </button>
+            </fieldset>
+        </EditForm>
+    }
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public MaintenanceRequestItem Request { get; set; } = default!;
+    [Parameter]
+    public EventCallback<MaintenanceRequestItem> OnUpdated { get; set; }
+    private readonly CloseRequestForm _closeForm = new();
+    private bool _busy;
+    private bool _loginRequired;
+    private string[] _errors = [];
+    private string? _message;
+
+    private Task StartAsync()
+    {
+        return UpdateStatusAsync("InProgress", null);
+    }
+
+    private Task CloseAsync()
+    {
+        return UpdateStatusAsync("Closed", _closeForm.Resolution);
+    }
+
+    private async Task UpdateStatusAsync(string status, string? resolution)
+    {
+        if (_busy)
+        {
+            return;
+        }
+
+        _busy = true;
+        _errors = [];
+        _message = null;
+        try
+        {
+            var state = await AuthState.GetAuthenticationStateAsync();
+            if (state.User.Identity?.IsAuthenticated != true)
+            {
+                _loginRequired = true;
+                return;
+            }
+            if (!state.User.IsInRole("Technician"))
+            {
+                _errors =
+                [
+                    "Du har inte behörighet att ändra ärendet."
+                ];
+
+                return;
+            }
+            var sessionId = state.User.FindFirstValue( WebAuthentication.SessionIdClaim);
+            if (string.IsNullOrWhiteSpace(sessionId))
+            {
+                _loginRequired = true;
+                return;
+            }
+            var result = await Sessions.UpdateRequestStatusAsync(sessionId, Request.Id, status, resolution);
+            if (result.LoginRequired)
+            {
+                _loginRequired = true;
+                return;
+            }
+
+            if (!result.Succeeded || result.Request is null)
+            {
+                _errors = result.Errors;
+                return;
+            }
+
+            await OnUpdated.InvokeAsync(result.Request);
+
+            _message = status == "Closed"
+                ? "Ärendet är avslutat."
+                : "Arbetet är påbörjat.";
+        }
+        catch (HttpRequestException exception)
+            when (exception.StatusCode == HttpStatusCode.Forbidden)
+        {
+            _errors =
+            [
+                "Du har inte behörighet att ändra ärendet."
+            ];
+        }
+        catch (HttpRequestException)
+        {
+            _errors =
+            [
+                "Vi kunde inte bekräfta statusändringen. "
+                + "Ladda om sidan och kontrollera statusen innan du försöker igen."
+            ];
+        }
+        catch (TaskCanceledException)
+        {
+            _errors =
+            [
+                "Det tog för lång tid att få svar. "
+                + "Ladda om sidan och kontrollera statusen innan du försöker igen."
+            ];
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private sealed class CloseRequestForm
+    {
+        [Required(ErrorMessage = "Beskriv vad du har åtgärdat.")]
+        [StringLength(4000, ErrorMessage = "Beskrivningen får innehålla högst 4000 tecken.")]
+        public string Resolution { get; set; } = string.Empty;
+    }
+}
