@@ -58,5 +58,6 @@ app.UseAuthorization();
 app.MapAuthenticationEndpoints();
 app.MapAdminEndpoints();
 app.MapMaintenanceRequestEndpoints();
+app.MapTechnicianRequestEndpoints();
 
 app.Run();

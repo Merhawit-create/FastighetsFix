@@ -2,9 +2,38 @@
 
 <div class="top-row ps-3 navbar navbar-dark">
     <div class="container-fluid">
-        <a class="navbar-brand" href="/home">
-            FastighetsFix
-        </a>
+    <a class="navbar-brand d-inline-flex align-items-center gap-2"
+   href="/home">
+
+    <svg xmlns="http://www.w3.org/2000/svg"
+         width="26"
+         height="26"
+         viewBox="0 0 24 24"
+         fill="none"
+         stroke="currentColor"
+         stroke-width="1.8"
+         stroke-linecap="round"
+         stroke-linejoin="round"
+         aria-hidden="true"
+         focusable="false">
+
+        <!-- Byggnader -->
+        <path d="M3 21V5l10-3v19" />
+        <path d="M13 8h7v13" />
+        <path d="M2 21h20" />
+
+        <!-- Fönster -->
+        <path d="M6 7h1 M10 6h1
+                 M6 11h1 M10 10h1
+                 M6 15h1 M10 14h1
+                 M16 11h1 M16 15h1" />
+
+        <!-- Entré -->
+        <path d="M7 21v-3h3v3" />
+    </svg>
+
+    <span>FastighetsFix</span>
+</a>
     </div>
 </div>
 
@@ -34,6 +63,18 @@
                 </div>
             </Authorized>
         </AuthorizeView>
+        
+        
+        <AuthorizeView Roles="Technician">
+            <Authorized>
+                <div class="nav-item px-3">
+                    <NavLink class="nav-link"
+                             href="/technician/requests">
+                        Tilldelade ärenden
+                    </NavLink>
+                </div>
+            </Authorized>
+        </AuthorizeView> 
         
     </nav>
 </div>

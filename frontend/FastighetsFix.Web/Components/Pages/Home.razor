@@ -1,7 +1,111 @@
 ﻿@page "/home"
 
-<PageTitle>Startsida – FastighetsFix</PageTitle>
+@using System.Security.Claims
+@using Microsoft.AspNetCore.Components.Authorization
 
-<h1>Välkommen till FastighetsFix</h1>
+<PageTitle>Hem – FastighetsFix</PageTitle>
 
-<p>Här kommer du att kunna se och hantera dina ärenden.</p>
+<AuthorizeView>
+    <Authorized Context="auth">
+        <div class="home-page">
+            <section class="welcome">
+                <h1>@GetWelcomeText(auth.User)</h1>
+
+                @if (auth.User.IsInRole("Technician"))
+                {
+                    <p class="welcome-description">
+                        Här kan du se och hantera dina tilldelade ärenden.
+                    </p>
+
+                    <div class="home-actions">
+                        <a href="/technician/requests"
+                           class="btn btn-primary home-button">
+                            Visa mina arbetsärenden
+                            <span aria-hidden="true">→</span>
+                        </a>
+                    </div>
+                }
+                else if (auth.User.IsInRole("Tenant"))
+                {
+                    <p class="welcome-description">
+                        Här kan du anmäla problem i din lägenhet
+                        och följa dina felanmälningar.
+                    </p>
+
+                    <div class="home-actions">
+                        <a href="/my-requests/new"  class="btn btn-primary home-button">
+                            <span aria-hidden="true">+</span>
+                            Ny felanmälan
+                        </a>
+
+                        <a href="/my-requests"   class="btn btn-outline-primary home-button">
+                            Visa mina felanmälningar
+                        </a>
+                    </div>
+                }
+                else
+                {
+                    <p class="welcome-description">
+                        Välkommen till FastighetsFix.
+                    </p>
+                }
+            </section>
+
+            @if (auth.User.IsInRole("Technician")
+                 || auth.User.IsInRole("Tenant"))
+            {
+                <section class="guide" aria-labelledby="guide-title">
+                    <h2 id="guide-title">
+                        <span class="info-icon" aria-hidden="true">i</span>
+                        Så fungerar det
+                    </h2>
+
+                    <ol class="guide-steps">
+                        @foreach (var step in GetSteps(auth.User))
+                        {
+                            <li>@step</li>
+                        }
+                    </ol>
+                </section>
+            }
+        </div>
+    </Authorized>
+
+    <NotAuthorized>
+        <h1>Välkommen till FastighetsFix</h1>
+        <p>Logga in för att använda tjänsten.</p>
+
+        <a href="/login" class="btn btn-primary">
+            Logga in
+        </a>
+    </NotAuthorized>
+</AuthorizeView>
+
+@code {
+    private static string GetWelcomeText(ClaimsPrincipal user)
+    {
+        var firstName = user.FindFirstValue(ClaimTypes.GivenName);
+
+        return string.IsNullOrWhiteSpace(firstName) ? "Välkommen!"  : $"Välkommen, {firstName}!";
+    }
+
+    private static string[] GetSteps(ClaimsPrincipal user)
+    {
+        if (user.IsInRole("Technician"))
+        {
+            return
+            [
+                "Öppna Mina arbetsärenden och välj ett tilldelat ärende.",
+                "Klicka på Påbörja arbete när du börjar.",
+                "Beskriv åtgärden och avsluta ärendet när arbetet är klart."
+            ];
+        }
+
+        return
+        [
+            "Beskriv problemet och skicka din felanmälan.",
+            "Följ statusen under Mina felanmälningar.",
+            "Se när ärendet har åtgärdats och avslutats."
+        ];
+    }
+}

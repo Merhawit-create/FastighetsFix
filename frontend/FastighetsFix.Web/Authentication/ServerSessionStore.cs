@@ -312,6 +312,88 @@ public class ServerSessionStore
     
     
     
+    
+    public async Task<List<MaintenanceRequestItem>?> GetAssignedRequestsAsync(
+            string sessionId, CancellationToken cancellationToken = default)
+    {
+        var session = Find(sessionId);
+        if (session is null)
+        {
+            return null;
+        }
+        await session.Gate.WaitAsync(cancellationToken);
+        try
+        {
+            if (session.Closed
+                || session.ExpiresAt <= DateTimeOffset.UtcNow)
+            {
+                Close(sessionId, session);
+                return null;
+            }
+            using var httpClient = _httpClientFactory.CreateClient(WebAuthentication.ApiClientName);
+            var authenticationApi = new AuthenticationApiClient(httpClient);
+            if (!await RefreshIfNeededAsync(session, authenticationApi))
+            {
+                Close(sessionId, session);
+                return null;
+            }
+            var maintenanceApi = new MaintenanceRequestApiClient(httpClient);
+            var requests = await maintenanceApi.GetAssignedRequestsAsync(session.AccessToken, cancellationToken);
+            if (requests is null)
+            {
+                Close(sessionId, session);
+            }
+            return requests;
+        }
+        finally
+        {
+            session.Gate.Release();
+        }
+    } 
+    
+    
+    public async Task<UpdateRequestStatusOutcome> UpdateRequestStatusAsync(
+        string sessionId,int requestId, string status, string? resolution,
+        CancellationToken cancellationToken = default)
+    {
+        var session = Find(sessionId);
+        if (session is null)
+        {
+            return new UpdateRequestStatusOutcome { LoginRequired = true  };
+        }
+         await session.Gate.WaitAsync(cancellationToken);
+        try
+        {
+            if (session.Closed || session.ExpiresAt <= DateTimeOffset.UtcNow)
+            {
+                Close(sessionId, session);
+                return new UpdateRequestStatusOutcome { LoginRequired = true } ;   
+             }
+            using var httpClient = _httpClientFactory.CreateClient( WebAuthentication.ApiClientName);
+            var authenticationApi =  new AuthenticationApiClient(httpClient);
+
+            if (!await RefreshIfNeededAsync( session, authenticationApi))
+            {
+                Close(sessionId, session);
+                return new UpdateRequestStatusOutcome
+                {
+                    LoginRequired = true
+                 };
+            }
+            var maintenanceApi = new MaintenanceRequestApiClient(httpClient);
+            var result = await maintenanceApi.UpdateStatusAsync(  requestId,  status, resolution, session.AccessToken, cancellationToken);
+            if (result.LoginRequired)
+            {
+                Close(sessionId, session);
+            }
+            return result;
+        }
+        finally
+        {
+            session.Gate.Release();
+        }
+    }
+    
     private sealed class WebSession
     {
         public string UserId { get; init; } = "";
