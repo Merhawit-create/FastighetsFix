@@ -1,0 +1,29 @@
+﻿.account-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    background-color: #ffffff;
+    color: #102a4c;
+    font-size: 0.9rem;
+    font-weight: 500;
+    text-decoration: none;
+}
+
+.account-button:hover {
+    background-color: #eef3f8;
+    border-color: #94a3b8;
+    color: #102a4c;
+}
+
+.account-button:focus-visible {
+    outline: 3px solid #2563eb;
+    outline-offset: 3px;
+}
+
+.account-button svg {
+    flex-shrink: 0;
+}

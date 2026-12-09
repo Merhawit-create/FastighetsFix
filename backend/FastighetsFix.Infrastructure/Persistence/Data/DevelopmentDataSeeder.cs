@@ -133,6 +133,15 @@ public static class DevelopmentDataSeeder
         "Kranen droppar",
         technician.Id);
 
+
+   await AssignDemoRequestAsync(
+         db,
+         sara.Id,
+         apartment1001.Id,
+        "Elementet i Andra sovrummet blir inte varmt",
+        technician.Id);
+
+
     }
 
     
